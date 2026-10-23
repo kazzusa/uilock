@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:uilock/models/schedule.dart';
+import 'package:uilock/services/session_conflict.dart';
 
 /// The data the card returns when the user presses Save.
 class ScheduleResult {
@@ -19,31 +21,53 @@ class ScheduleResult {
 
 /// Opens the card. Returns a ScheduleResult on Save, or null on Back
 /// or when the user taps outside the card.
-/// Pass [initial] to fill the card with existing values (editing).
+///
+/// [initial] fills the card with existing values (editing).
+/// [existingSessions] are all saved sessions, used to detect conflicts.
+/// [editing] is the session being edited, so it is not compared with itself.
 Future<ScheduleResult?> showScheduleCard(
   BuildContext context, {
   ScheduleResult? initial,
+  List<Schedule> existingSessions = const [],
+  Schedule? editing,
 }) {
   return showDialog<ScheduleResult>(
     context: context,
-    builder: (_) => ScheduleCard(initial: initial),
+    builder: (_) => ScheduleCard(
+      initial: initial,
+      existingSessions: existingSessions,
+      editing: editing,
+    ),
   );
 }
 
 class ScheduleCard extends StatefulWidget {
   final ScheduleResult? initial;
+  final List<Schedule> existingSessions;
+  final Schedule? editing;
 
-  const ScheduleCard({super.key, this.initial});
+  const ScheduleCard({
+    super.key,
+    this.initial,
+    this.existingSessions = const [],
+    this.editing,
+  });
 
   @override
   State<ScheduleCard> createState() => _ScheduleCardState();
 }
 
 class _ScheduleCardState extends State<ScheduleCard> {
+  static const _dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  static const _errorColor = Color(0xFFB71C1C);
+
   late final TextEditingController _nameController;
   TimeOfDay? _start; // null = no time chosen yet
   TimeOfDay? _end;
   late Set<int> _days;
+
+  /// The saved sessions that overlap with this one. Empty = no error shown.
+  List<Schedule> _conflicts = [];
 
   @override
   void initState() {
@@ -79,6 +103,7 @@ class _ScheduleCardState extends State<ScheduleCard> {
       } else {
         _end = picked;
       }
+      _conflicts = []; // the time changed, so the old error is outdated
     });
   }
 
@@ -89,19 +114,45 @@ class _ScheduleCardState extends State<ScheduleCard> {
       } else {
         _days.add(day);
       }
+      _conflicts = []; // the days changed, so the old error is outdated
     });
   }
 
   void _save() {
+    // Look for saved sessions that overlap with this one.
+    final conflicts = SessionConflict.find(
+      start: _start!, // safe: _canSave checked that they are not null
+      end: _end!,
+      days: _days,
+      existing: widget.existingSessions,
+      ignore: widget.editing,
+    );
+
+    if (conflicts.isNotEmpty) {
+      // Stay open and show the error instead of closing.
+      setState(() => _conflicts = conflicts);
+      return;
+    }
+
     Navigator.pop(
       context,
       ScheduleResult(
         name: _nameController.text.trim(),
-        start: _start!, // safe: _canSave checked that they are not null
+        start: _start!,
         end: _end!,
         days: _days,
       ),
     );
+  }
+
+  /// 24-hour format without a leading zero on the hour: 5:00, 14:00
+  String _format24(TimeOfDay t) =>
+      '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// Example: Study time: 5:00 - 14:00 (Mon, Tue)
+  String _describe(Schedule s) {
+    final days = (s.days.toList()..sort()).map((d) => _dayNames[d]).join(', ');
+    return '${s.name}: ${_format24(s.start)} - ${_format24(s.end)} ($days)';
   }
 
   @override
@@ -183,6 +234,45 @@ class _ScheduleCardState extends State<ScheduleCard> {
             const SizedBox(height: 10),
             DaySelector(selectedDays: _days, onToggle: _toggleDay),
             const SizedBox(height: 24),
+
+            // Conflict error (only shown after pressing Save on a conflict)
+            if (_conflicts.isNotEmpty) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDECEA),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.red.shade300),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Cannot save: this session overlaps with another session.',
+                      style: TextStyle(
+                        color: _errorColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final session in _conflicts)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          _describe(session),
+                          style: const TextStyle(
+                            color: _errorColor,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Buttons
             Row(
@@ -284,7 +374,7 @@ class DaySelector extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: selected ? const Color.fromARGB(255, 119, 5, 250) : const Color(0xFF616161),
+                  color: selected ? Colors.blue : const Color(0xFF616161),
                 ),
                 child: Text(_letters[i]),
               ),

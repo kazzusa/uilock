@@ -5,6 +5,7 @@ import 'package:uilock/widgets/saved_schedule_card.dart';
 import 'package:uilock/widgets/schedule_card.dart';
 import 'package:uilock/widgets/schedule_info_card.dart';
 import 'package:uilock/screens/productivity_home_screen.dart';
+import 'package:uilock/services/session_checker.dart';
 
 void main() {
   runApp(const MyApp());
@@ -34,6 +35,40 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   // Every saved schedule lives in this list.
   final List<Schedule> _schedules = [];
+
+  late final SessionWatcher _watcher;
+
+  @override
+  void initState() {
+    super.initState();
+    _watcher = SessionWatcher(
+      getSchedules: () => _schedules,
+      onSessionStarted: (session) => _enterProductivityMode(),
+      onSessionEnded: _leaveProductivityMode,
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _watcher.stop(); // stop the timer when the screen is closed
+    super.dispose();
+  }
+
+  void _enterProductivityMode() {
+    if (!mounted) return;
+    // Close everything on top of the main screen, then open the Home screen.
+    Navigator.popUntil(context, (route) => route.isFirst);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProductivityHomeScreen()),
+    );
+  }
+
+  void _leaveProductivityMode() {
+    if (!mounted) return;
+    // Back to the normal screen.
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
 
   Future<void> _addSchedule() async {
     final result = await showScheduleCard(context);
