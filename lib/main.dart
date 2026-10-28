@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:uilock/models/schedule.dart';
+import 'package:uilock/screens/productivity_home_screen.dart';
+import 'package:uilock/services/session_watcher.dart';
 import 'package:uilock/widgets/circle_button.dart';
 import 'package:uilock/widgets/saved_schedule_card.dart';
 import 'package:uilock/widgets/schedule_card.dart';
 import 'package:uilock/widgets/schedule_info_card.dart';
-import 'package:uilock/screens/productivity_home_screen.dart';
-import 'package:uilock/services/session_checker.dart';
 
 void main() {
   runApp(const MyApp());
@@ -36,6 +36,7 @@ class _MyHomePageState extends State<MyHomePage> {
   // Every saved schedule lives in this list.
   final List<Schedule> _schedules = [];
 
+  // Checks the clock every second and reports when a session starts or ends.
   late final SessionWatcher _watcher;
 
   @override
@@ -54,6 +55,25 @@ class _MyHomePageState extends State<MyHomePage> {
     super.dispose();
   }
 
+  Future<void> _addSchedule() async {
+    final result = await showScheduleCard(
+      context,
+      existingSessions: _schedules, // used to detect conflicts
+    );
+    if (result == null || !mounted) return; // Back was pressed
+
+    setState(() {
+      _schedules.add(
+        Schedule(
+          name: result.name,
+          start: result.start,
+          end: result.end,
+          days: result.days,
+        ),
+      );
+    });
+  }
+
   void _enterProductivityMode() {
     if (!mounted) return;
     // Close everything on top of the main screen, then open the Home screen.
@@ -70,31 +90,6 @@ class _MyHomePageState extends State<MyHomePage> {
     Navigator.popUntil(context, (route) => route.isFirst);
   }
 
-  Future<void> _addSchedule() async {
-    final result = await showScheduleCard(context);
-    if (result == null || !mounted) return; // Cancel was pressed
-
-    setState(() {
-      _schedules.add(
-        Schedule(
-          name: result.name,
-          start: result.start,
-          end: result.end,
-          days: result.days,
-        ),
-      );
-
-      for (final s in _schedules) {
-        debugPrint(
-          'Start: ${s.start.hour}:${s.start.minute} | '
-          'End: ${s.end.hour}:${s.end.minute} | '
-          'Days: ${s.days} | '
-          'Enabled: ${s.isEnabled}',
-        );
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -105,12 +100,15 @@ class _MyHomePageState extends State<MyHomePage> {
           style: TextStyle(color: const Color.fromARGB(255, 119, 5, 250)),
         ),
         actions: [
+          // TEMPORARY: manual way into productivity mode, for testing.
           IconButton(
             icon: const Icon(Icons.visibility, color: Colors.white54),
             tooltip: 'Preview productivity mode (temporary)',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ProductivityHomeScreen()),
+              MaterialPageRoute(
+                builder: (_) => const ProductivityHomeScreen(),
+              ),
             ),
           ),
         ],
@@ -128,6 +126,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 onTap: () => showScheduleInfo(
                   context,
                   schedule,
+                  existingSessions: _schedules, // used to detect conflicts
                   onChanged: () => setState(() {}),
                 ),
               ),

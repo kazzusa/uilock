@@ -1,27 +1,40 @@
 import 'package:flutter/material.dart';
-
-import '../models/schedule.dart';
-import 'schedule_card.dart';
+import 'package:uilock/models/schedule.dart';
+import 'package:uilock/widgets/schedule_card.dart';
 
 /// Opens the information panel for one saved schedule.
+///
+/// [existingSessions] are all saved sessions, used to detect conflicts when
+/// the session is edited.
 /// [onChanged] is called every time something in the schedule changes,
 /// so the screen behind the panel can redraw its card.
 Future<void> showScheduleInfo(
   BuildContext context,
   Schedule schedule, {
+  List<Schedule> existingSessions = const [],
   VoidCallback? onChanged,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (_) => ScheduleInfoCard(schedule: schedule, onChanged: onChanged),
+    builder: (_) => ScheduleInfoCard(
+      schedule: schedule,
+      existingSessions: existingSessions,
+      onChanged: onChanged,
+    ),
   );
 }
 
 class ScheduleInfoCard extends StatefulWidget {
   final Schedule schedule;
+  final List<Schedule> existingSessions;
   final VoidCallback? onChanged;
 
-  const ScheduleInfoCard({super.key, required this.schedule, this.onChanged});
+  const ScheduleInfoCard({
+    super.key,
+    required this.schedule,
+    this.existingSessions = const [],
+    this.onChanged,
+  });
 
   @override
   State<ScheduleInfoCard> createState() => _ScheduleInfoCardState();
@@ -60,6 +73,8 @@ class _ScheduleInfoCardState extends State<ScheduleInfoCard> {
         end: s.end,
         days: s.days,
       ),
+      existingSessions: widget.existingSessions, // used to detect conflicts
+      editing: s, // this session is skipped, so it never conflicts with itself
     );
     if (result == null || !mounted) return; // Back was pressed
 
