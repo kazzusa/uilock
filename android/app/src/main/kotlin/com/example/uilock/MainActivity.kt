@@ -3,6 +3,7 @@ package com.example.uilock
 // IMPORTANT: keep the `package` line that is already in YOUR MainActivity.kt.
 // If it differs from the line above, replace the line above with yours.
 
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
@@ -15,6 +16,10 @@ class MainActivity : FlutterActivity() {
 
     // This name must match the MethodChannel name in lib/services/android_bridge.dart.
     private val channelName = "uilock/android_bridge"
+
+    // Used while the system dialog for the home role is open.
+    private var pendingRoleResult: MethodChannel.Result? = null
+    private val homeRoleRequestCode = 4001
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,6 +37,8 @@ class MainActivity : FlutterActivity() {
                             result.success(launchApp(target))
                         }
                     }
+
+                    "requestHomeRole" -> requestHomeRole(result)
 
                     else -> result.notImplemented()
                 }
@@ -88,5 +95,38 @@ class MainActivity : FlutterActivity() {
         val intent = packageManager.getLaunchIntentForPackage(targetPackage) ?: return false
         startActivity(intent)
         return true
+    }
+
+    /** Asks the user to make UILock the default home app.
+     *  Replies with: "granted", "denied", "unsupported" or "unavailable". */
+    private fun requestHomeRole(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            result.success("unsupported") // the role API starts at Android 10
+            return
+        }
+        val roleManager = getSystemService(RoleManager::class.java)
+        if (!roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            result.success("unavailable")
+            return
+        }
+        if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+            result.success("granted")
+            return
+        }
+        pendingRoleResult = result
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
+            homeRoleRequestCode
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == homeRoleRequestCode) {
+            pendingRoleResult?.success(if (resultCode == RESULT_OK) "granted" else "denied")
+            pendingRoleResult = null
+        }
     }
 }

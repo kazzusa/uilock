@@ -24,14 +24,25 @@ class AndroidBridge {
   /// Opens the app. Returns false when it could not be opened.
   static Future<bool> launchApp(String packageName) async {
     try {
-      final opened = await _channel.invokeMethod<bool>(
-        'launchApp',
-        {'packageName': packageName},
-      );
+      final opened = await _channel.invokeMethod<bool>('launchApp', {
+        'packageName': packageName,
+      });
       return opened ?? false;
     } on PlatformException catch (e) {
       debugPrint('launchApp failed: ${e.message}');
       return false;
+    }
+  }
+
+  /// Asks Android to make UILock the default home app.
+  /// Returns "granted", "denied", "unsupported" (Android 8 or 9) or "unavailable".
+  static Future<String> requestHomeRole() async {
+    try {
+      final answer = await _channel.invokeMethod<String>('requestHomeRole');
+      return answer ?? 'unavailable';
+    } on PlatformException catch (e) {
+      debugPrint('requestHomeRole failed: ${e.message}');
+      return 'unavailable';
     }
   }
 }

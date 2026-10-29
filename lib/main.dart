@@ -6,6 +6,7 @@ import 'package:uilock/widgets/circle_button.dart';
 import 'package:uilock/widgets/saved_schedule_card.dart';
 import 'package:uilock/widgets/schedule_card.dart';
 import 'package:uilock/widgets/schedule_info_card.dart';
+import 'package:uilock/services/android_bridge.dart';
 
 void main() {
   runApp(const MyApp());
@@ -100,15 +101,24 @@ class _MyHomePageState extends State<MyHomePage> {
           style: TextStyle(color: const Color.fromARGB(255, 119, 5, 250)),
         ),
         actions: [
-          // TEMPORARY: manual way into productivity mode, for testing.
+          // TEMPORARY: asks Android to make UILock the default home app.
+          IconButton(
+            icon: const Icon(Icons.home_outlined, color: Colors.white54),
+            tooltip: 'Set as default home app (temporary)',
+            onPressed: () async {
+              final answer = await AndroidBridge.requestHomeRole();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('Home role: $answer')));
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.visibility, color: Colors.white54),
             tooltip: 'Preview productivity mode (temporary)',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => const ProductivityHomeScreen(),
-              ),
+              MaterialPageRoute(builder: (_) => const ProductivityHomeScreen()),
             ),
           ),
         ],
