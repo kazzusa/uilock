@@ -6,6 +6,8 @@ import 'productivity_menu_screen.dart';
 
 /// Screen 1 of 2 in productivity mode: the minimal home screen.
 /// Shows the clock, the date, a settings icon and the Menu button.
+/// The back button is blocked here (Stage 4), so the user cannot leave
+/// productivity mode with it.
 class ProductivityHomeScreen extends StatefulWidget {
   const ProductivityHomeScreen({super.key});
 
@@ -90,79 +92,82 @@ class _ProductivityHomeScreenState extends State<ProductivityHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
+    return PopScope(
+      canPop: false, // the back button does nothing on this screen
+      child: Scaffold(
+        backgroundColor: const Color(0xFF121212),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
+            child: Column(
+              children: [
+                const Spacer(flex: 2),
 
-              // Clock
-              Text(
-                _timeText,
-                style: const TextStyle(
-                  fontSize: 72,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: 6,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 4),
-
-              // Date
-              Text(
-                _dateText,
-                style: const TextStyle(fontSize: 14, color: Colors.white),
-              ),
-
-              // The free space in the middle is where the 3 shortcut apps
-              // will go in a later stage.
-              const Spacer(flex: 5),
-
-              // Bottom row: settings icon (left) and Menu button (right)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      color: Colors.white,
-                      size: 30,
-                    ),
-                    onPressed: () {
-                      // TODO: decide what the settings icon opens.
-                    },
+                // Clock
+                Text(
+                  _timeText,
+                  style: const TextStyle(
+                    fontSize: 72,
+                    fontWeight: FontWeight.w300,
+                    letterSpacing: 6,
+                    color: Colors.white,
                   ),
-                  Material(
-                    color: _accent,
-                    shape: const StadiumBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const ProductivityMenuScreen(),
-                          ),
-                        );
+                ),
+                const SizedBox(height: 4),
+
+                // Date
+                Text(
+                  _dateText,
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                ),
+
+                // The free space in the middle is where the 3 shortcut apps
+                // will go in a later stage.
+                const Spacer(flex: 5),
+
+                // Bottom row: settings icon (left) and Menu button (right)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.settings_outlined,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                      onPressed: () {
+                        // TODO: decide what the settings icon opens.
                       },
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 11,
-                        ),
-                        child: Text(
-                          'Menu',
-                          style: TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                    Material(
+                      color: _accent,
+                      shape: const StadiumBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ProductivityMenuScreen(),
+                            ),
+                          );
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 32,
+                            vertical: 11,
+                          ),
+                          child: Text(
+                            'Menu',
+                            style: TextStyle(color: Colors.white, fontSize: 14),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

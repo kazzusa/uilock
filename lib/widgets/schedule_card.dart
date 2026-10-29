@@ -374,7 +374,7 @@ class DaySelector extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: selected ? Colors.blue : const Color(0xFF616161),
+                  color: selected ? const Color.fromARGB(255, 119, 5, 250) : const Color(0xFF616161),
                 ),
                 child: Text(_letters[i]),
               ),

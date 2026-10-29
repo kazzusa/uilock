@@ -24,9 +24,10 @@ class AndroidBridge {
   /// Opens the app. Returns false when it could not be opened.
   static Future<bool> launchApp(String packageName) async {
     try {
-      final opened = await _channel.invokeMethod<bool>('launchApp', {
-        'packageName': packageName,
-      });
+      final opened = await _channel.invokeMethod<bool>(
+        'launchApp',
+        {'packageName': packageName},
+      );
       return opened ?? false;
     } on PlatformException catch (e) {
       debugPrint('launchApp failed: ${e.message}');
@@ -43,6 +44,31 @@ class AndroidBridge {
     } on PlatformException catch (e) {
       debugPrint('requestHomeRole failed: ${e.message}');
       return 'unavailable';
+    }
+  }
+
+  /// Calls [onHome] when the Home button is pressed while UILock is open.
+  static void listenForHome(VoidCallback onHome) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'homePressed') onHome();
+    });
+  }
+
+  /// True once after a cold start that was caused by the Home button.
+  static Future<bool> wasLaunchedAsHome() async {
+    try {
+      return await _channel.invokeMethod<bool>('wasLaunchedAsHome') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Starts another launcher. Returns false when none could be started.
+  static Future<bool> openOtherLauncher() async {
+    try {
+      return await _channel.invokeMethod<bool>('openOtherLauncher') ?? false;
+    } on PlatformException {
+      return false;
     }
   }
 }

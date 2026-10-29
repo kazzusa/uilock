@@ -1,13 +1,12 @@
 package com.example.uilock
 
-// IMPORTANT: keep the `package` line that is already in YOUR MainActivity.kt.
-// If it differs from the line above, replace the line above with yours.
-
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,33 +15,71 @@ class MainActivity : FlutterActivity() {
 
     // This name must match the MethodChannel name in lib/services/android_bridge.dart.
     private val channelName = "uilock/android_bridge"
+    private var channel: MethodChannel? = null
 
     // Used while the system dialog for the home role is open.
     private var pendingRoleResult: MethodChannel.Result? = null
     private val homeRoleRequestCode = 4001
 
+    // True when this activity was started by the Home button (cold start).
+    private var launchedAsHome = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        launchedAsHome = intent?.hasCategory(Intent.CATEGORY_HOME) == true
+        super.onCreate(savedInstanceState)
+    }
+
+    // The Home button while the activity already exists (launchMode singleTop).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            channel?.invokeMethod("homePressed", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "getInstalledApps" -> loadInstalledApps(result)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInstalledApps" -> loadInstalledApps(result)
 
-                    "launchApp" -> {
-                        val target = call.argument<String>("packageName")
-                        if (target == null) {
-                            result.error("BAD_ARGS", "packageName is missing", null)
-                        } else {
-                            result.success(launchApp(target))
-                        }
+                "launchApp" -> {
+                    val target = call.argument<String>("packageName")
+                    if (target == null) {
+                        result.error("BAD_ARGS", "packageName is missing", null)
+                    } else {
+                        result.success(launchApp(target))
                     }
-
-                    "requestHomeRole" -> requestHomeRole(result)
-
-                    else -> result.notImplemented()
                 }
+
+                "requestHomeRole" -> requestHomeRole(result)
+
+                "openOtherLauncher" -> result.success(openOtherLauncher())
+
+                "wasLaunchedAsHome" -> {
+                    result.success(launchedAsHome)
+                    launchedAsHome = false // read once
+                }
+
+                else -> result.notImplemented()
             }
+        }
+    }
+
+    /** Runs a query with the right call for the Android version. */
+    private fun queryActivities(intent: Intent): List<ResolveInfo> {
+        val pm = packageManager
+        // Android 13 (API 33) added a new version of this call and
+        // deprecated the old one, so both are handled.
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0)
+        }
     }
 
     /** Collects the apps on a background thread, then replies on the main thread. */
@@ -61,16 +98,7 @@ class MainActivity : FlutterActivity() {
     private fun queryLauncherApps(): List<Map<String, Any>> {
         val pm = packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-
-        // Android 13 (API 33) added a new version of this call and
-        // deprecated the old one, so both are handled.
-        val resolved: List<ResolveInfo> =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(intent, 0)
-            }
+        val resolved = queryActivities(intent)
 
         val seen = HashSet<String>()
         val apps = ArrayList<Map<String, Any>>()
@@ -127,6 +155,27 @@ class MainActivity : FlutterActivity() {
         if (requestCode == homeRoleRequestCode) {
             pendingRoleResult?.success(if (resultCode == RESULT_OK) "granted" else "denied")
             pendingRoleResult = null
+        }
+    }
+
+    /** Starts the first home app that is not UILock (and not Settings).
+     *  Returns false when none was found or it could not be started. */
+    private fun openOtherLauncher(): Boolean {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val other = queryActivities(homeIntent).firstOrNull {
+            val pkg = it.activityInfo.packageName
+            pkg != packageName && pkg != "com.android.settings"
+        } ?: return false
+
+        return try {
+            val launch = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .setComponent(ComponentName(other.activityInfo.packageName, other.activityInfo.name))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 }
