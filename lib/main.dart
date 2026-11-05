@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:uilock/models/schedule.dart';
 import 'package:uilock/screens/productivity_home_screen.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:uilock/services/schedule_storage.dart';
 import 'package:uilock/services/android_bridge.dart';
 import 'package:uilock/services/session_checker.dart';
 import 'package:uilock/services/session_watcher.dart';
@@ -9,7 +11,11 @@ import 'package:uilock/widgets/saved_schedule_card.dart';
 import 'package:uilock/widgets/schedule_card.dart';
 import 'package:uilock/widgets/schedule_info_card.dart';
 
-void main() {
+Future<void> main() async {
+  // debugPrint('MAIN STARTED'); // <-- new, temporary
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  await Hive.openBox(ScheduleStorage.boxName);
   runApp(const MyApp());
 }
 
@@ -36,7 +42,8 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage> {
   // Every saved schedule lives in this list.
-  final List<Schedule> _schedules = [];
+   // Every saved schedule lives in this list. It starts with what Hive saved.
+  final List<Schedule> _schedules = ScheduleStorage.loadAll();
 
   // Checks the clock every second and reports when a session starts or ends.
   late final SessionWatcher _watcher;
@@ -86,6 +93,7 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       );
     });
+    ScheduleStorage.saveAll(_schedules);
   }
 
   void _enterProductivityMode() {
@@ -180,7 +188,10 @@ class _MyHomePageState extends State<MyHomePage> {
                     context,
                     schedule,
                     existingSessions: _schedules, // used to detect conflicts
-                    onChanged: () => setState(() {}),
+                    onChanged: () {
+                      setState(() {});
+                      ScheduleStorage.saveAll(_schedules);
+                    },
                   ),
                 ),
               ),
