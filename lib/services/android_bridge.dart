@@ -71,4 +71,37 @@ class AndroidBridge {
       return false;
     }
   }
+
+  /// EXPERIMENT (Stage 5b): sets one alarm [seconds] from now.
+  /// Returns "scheduled", "needs_permission" or "error".
+  static Future<String> scheduleTestAlarm({int seconds = 60}) async {
+    try {
+      return await _channel.invokeMethod<String>(
+            'scheduleTestAlarm',
+            {'seconds': seconds},
+          ) ??
+          'error';
+    } on PlatformException catch (e) {
+      debugPrint('scheduleTestAlarm failed: ${e.message}');
+      return 'error';
+    }
+  }
+
+  /// Saves the upcoming session start times (milliseconds since 1970) on the
+  /// Android side and sets the alarm for the next one. Android keeps the list,
+  /// so it can set the following alarm itself, also after a restart.
+  /// Returns "scheduled", "none" (no future start), "needs_permission"
+  /// or "error".
+  static Future<String> saveStartTimes(List<int> times) async {
+    try {
+      return await _channel.invokeMethod<String>(
+            'saveStartTimes',
+            {'times': times},
+          ) ??
+          'error';
+    } on PlatformException catch (e) {
+      debugPrint('saveStartTimes failed: ${e.message}');
+      return 'error';
+    }
+  }
 }

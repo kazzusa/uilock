@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:uilock/models/schedule.dart';
 import 'package:uilock/screens/productivity_home_screen.dart';
-import 'package:hive_ce_flutter/hive_flutter.dart';
-import 'package:uilock/services/schedule_storage.dart';
+import 'package:uilock/services/alarm_planner.dart';
 import 'package:uilock/services/android_bridge.dart';
+import 'package:uilock/services/schedule_storage.dart';
 import 'package:uilock/services/session_checker.dart';
 import 'package:uilock/services/session_watcher.dart';
 import 'package:uilock/widgets/circle_button.dart';
@@ -12,7 +13,6 @@ import 'package:uilock/widgets/schedule_card.dart';
 import 'package:uilock/widgets/schedule_info_card.dart';
 
 Future<void> main() async {
-  // debugPrint('MAIN STARTED'); // <-- new, temporary
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   await Hive.openBox(ScheduleStorage.boxName);
@@ -41,8 +41,7 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  // Every saved schedule lives in this list.
-   // Every saved schedule lives in this list. It starts with what Hive saved.
+  // Every saved schedule lives in this list. It starts with what Hive saved.
   final List<Schedule> _schedules = ScheduleStorage.loadAll();
 
   // Checks the clock every second and reports when a session starts or ends.
@@ -59,7 +58,17 @@ class _MyHomePageState extends State<MyHomePage> {
       },
       onSessionEnded: () {
         if (mounted) setState(() {});
-        _leaveProductivityMode();
+        final wasOnProductivityScreen = _leaveProductivityMode();
+        AlarmPlanner.update(_schedules); // plan the next start
+
+        // The session is over: give the phone back to the normal launcher.
+        // Only when the user was looking at the productivity screens and
+        // UILock is on screen (not when they are inside another app).
+        final appIsOnScreen =
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+        if (wasOnProductivityScreen && appIsOnScreen) {
+          _handOverToNormalLauncher();
+        }
       },
     )..start();
 
@@ -68,12 +77,22 @@ class _MyHomePageState extends State<MyHomePage> {
     AndroidBridge.wasLaunchedAsHome().then((launched) {
       if (launched) _handleHome();
     });
+
+    // Every start of the app sends the upcoming start times to Android again.
+    AlarmPlanner.update(_schedules);
   }
 
   @override
   void dispose() {
     _watcher.stop(); // stop the timer when the screen is closed
     super.dispose();
+  }
+
+  /// Saves the sessions to Hive and plans the alarm for the next start.
+  /// Call this after every change to [_schedules].
+  void _persist() {
+    ScheduleStorage.saveAll(_schedules);
+    AlarmPlanner.update(_schedules);
   }
 
   Future<void> _addSchedule() async {
@@ -93,7 +112,7 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       );
     });
-    ScheduleStorage.saveAll(_schedules);
+    _persist();
   }
 
   void _enterProductivityMode() {
@@ -106,10 +125,29 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  void _leaveProductivityMode() {
-    if (!mounted) return;
-    // Back to the normal screen.
-    Navigator.popUntil(context, (route) => route.isFirst);
+  /// Closes everything above the main screen.
+  /// Returns true when a full-screen page (productivity Home or Menu) was
+  /// showing, and false when the user was on the main screen or in a dialog.
+  bool _leaveProductivityMode() {
+    if (!mounted) return false;
+    var wasOnPage = false;
+    var firstCheck = true;
+    Navigator.popUntil(context, (route) {
+      if (firstCheck) {
+        // The first route checked is the one on top.
+        wasOnPage = route is PageRoute && !route.isFirst;
+        firstCheck = false;
+      }
+      return route.isFirst;
+    });
+    return wasOnPage;
+  }
+
+  /// End of a session: starts the normal launcher, the same way as the
+  /// Home button does outside a session.
+  Future<void> _handOverToNormalLauncher() async {
+    final opened = await AndroidBridge.openOtherLauncher();
+    debugPrint('SESSION END: handed over to the normal launcher: $opened');
   }
 
   /// Home button: show productivity Home during a session,
@@ -134,8 +172,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    // During a session, the back button must not close the app,
-    // because closing it deletes the sessions (they live in memory only).
+    // During a session, the back button must not close the app.
     final inSession =
         SessionChecker.findActive(_schedules, DateTime.now()) != null;
 
@@ -149,6 +186,18 @@ class _MyHomePageState extends State<MyHomePage> {
             style: TextStyle(color: const Color.fromARGB(255, 119, 5, 250)),
           ),
           actions: [
+            // TEMPORARY (Stage 5b experiment): alarm in 60 seconds.
+            IconButton(
+              icon: const Icon(Icons.alarm, color: Colors.white54),
+              tooltip: 'Test alarm in 60 s (temporary)',
+              onPressed: () async {
+                final answer = await AndroidBridge.scheduleTestAlarm();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Alarm: $answer')),
+                );
+              },
+            ),
             // TEMPORARY: asks Android to make UILock the default home app.
             IconButton(
               icon: const Icon(Icons.home_outlined, color: Colors.white54),
@@ -190,7 +239,7 @@ class _MyHomePageState extends State<MyHomePage> {
                     existingSessions: _schedules, // used to detect conflicts
                     onChanged: () {
                       setState(() {});
-                      ScheduleStorage.saveAll(_schedules);
+                      _persist();
                     },
                   ),
                 ),

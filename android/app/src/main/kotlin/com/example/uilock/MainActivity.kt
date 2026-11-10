@@ -1,6 +1,10 @@
 package com.example.uilock
 
 import android.app.role.RoleManager
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.net.Uri
+import android.provider.Settings
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,6 +60,25 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "requestHomeRole" -> requestHomeRole(result)
+
+                // Stage 5b experiment: one exact alarm a few seconds from now.
+                "scheduleTestAlarm" -> {
+                    val seconds = call.argument<Int>("seconds") ?: 60
+                    result.success(scheduleTestAlarm(seconds))
+                }
+
+                // Stage 5b: the upcoming session start times from Dart.
+                // They are saved, and the alarm is set for the next one.
+                "saveStartTimes" -> {
+                    val times = call.argument<List<Number>>("times")
+                    if (times == null) {
+                        result.error("BAD_ARGS", "times is missing", null)
+                    } else {
+                        result.success(
+                            StartAlarms.save(this@MainActivity, times.map { it.toLong() })
+                        )
+                    }
+                }
 
                 "openOtherLauncher" -> result.success(openOtherLauncher())
 
@@ -177,5 +200,32 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /** Experiment: sets one exact alarm [seconds] from now.
+     *  Replies with "scheduled" or "needs_permission". */
+    private fun scheduleTestAlarm(seconds: Int): String {
+        val alarmManager = getSystemService(AlarmManager::class.java)
+
+        // Android 12 (API 31) and higher: the user must allow exact alarms.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !alarmManager.canScheduleExactAlarms()
+        ) {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+            return "needs_permission"
+        }
+
+        val pending = PendingIntent.getBroadcast(
+            this,
+            1,
+            Intent(this, AlarmReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val triggerAt = System.currentTimeMillis() + seconds * 1000L
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        return "scheduled"
     }
 }
