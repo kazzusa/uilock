@@ -7,6 +7,7 @@ import 'services/android_bridge.dart';
 import 'services/app_repository.dart';
 import 'theme/app_theme.dart';
 import 'widgets/ui_kit.dart';
+import 'screens/onboarding_screen.dart';
 
 class UILockApp extends StatefulWidget {
   const UILockApp({super.key, required this.navigatorKey});
@@ -96,13 +97,15 @@ class _RootGate extends StatelessWidget {
         return ListenableBuilder(
           listenable: Listenable.merge([services.settings, services.launcher]),
           builder: (context, _) {
-                        // TEMPORARY (iteration 8): the real screens come in iterations 9-11.
-            const Widget page = _WorkInProgress();
+            // TEMPORARY (iteration 9): Sessions comes in iteration 10, Focus in 11.
+            final Widget page = services.settings.onboardingDone
+                ? const _WorkInProgress()
+                : const OnboardingScreen();
             final overlay = services.launcher.isFocus
                 ? SystemUiOverlayStyle.light
                 : (CupertinoTheme.brightnessOf(context) == Brightness.dark
-                    ? SystemUiOverlayStyle.light
-                    : SystemUiOverlayStyle.dark);
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark);
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: overlay.copyWith(
                 systemNavigationBarColor: const Color(0x00000000),
@@ -110,7 +113,10 @@ class _RootGate extends StatelessWidget {
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
-                child: KeyedSubtree(key: ValueKey(page.runtimeType), child: page),
+                child: KeyedSubtree(
+                  key: ValueKey(page.runtimeType),
+                  child: page,
+                ),
               ),
             );
           },
