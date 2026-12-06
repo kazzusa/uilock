@@ -6,8 +6,8 @@ import 'screens/sign_in_screen.dart';
 import 'services/android_bridge.dart';
 import 'services/app_repository.dart';
 import 'theme/app_theme.dart';
-import 'widgets/ui_kit.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/sessions_screen.dart';
 
 class UILockApp extends StatefulWidget {
   const UILockApp({super.key, required this.navigatorKey});
@@ -97,9 +97,9 @@ class _RootGate extends StatelessWidget {
         return ListenableBuilder(
           listenable: Listenable.merge([services.settings, services.launcher]),
           builder: (context, _) {
-            // TEMPORARY (iteration 9): Sessions comes in iteration 10, Focus in 11.
+            // TEMPORARY (iteration 10): Focus Home comes in iteration 11.
             final Widget page = services.settings.onboardingDone
-                ? const _WorkInProgress()
+                ? const SessionsScreen()
                 : const OnboardingScreen();
             final overlay = services.launcher.isFocus
                 ? SystemUiOverlayStyle.light
@@ -122,32 +122,6 @@ class _RootGate extends StatelessWidget {
           },
         );
       },
-    );
-  }
-}
-
-/// TEMPORARY (iterations 8-9): stands in for the Sessions screen, which
-/// arrives in iteration 10. Delete it then.
-class _WorkInProgress extends StatelessWidget {
-  const _WorkInProgress();
-
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      backgroundColor: AppColors.background,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('You are logged in.', style: AppText.title3(context)),
-            const SizedBox(height: 20),
-            PillButton(
-              label: 'Log Out',
-              onPressed: () => AppScope.of(context).auth.signOut(),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
