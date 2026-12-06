@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // If you rename this, register the new ID in Firebase too (see UILOCK_2_NOTES.md).
-        applicationId = "com.example.uilock"
+        applicationId = "com.adliamadi.uilock"
         // Report, NFR 4: Android 8.0 (API 26) and above.
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
