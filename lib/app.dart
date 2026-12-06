@@ -8,6 +8,7 @@ import 'services/app_repository.dart';
 import 'theme/app_theme.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/sessions_screen.dart';
+import 'screens/focus_home_screen.dart';
 
 class UILockApp extends StatefulWidget {
   const UILockApp({super.key, required this.navigatorKey});
@@ -97,10 +98,14 @@ class _RootGate extends StatelessWidget {
         return ListenableBuilder(
           listenable: Listenable.merge([services.settings, services.launcher]),
           builder: (context, _) {
-            // TEMPORARY (iteration 10): Focus Home comes in iteration 11.
-            final Widget page = services.settings.onboardingDone
-                ? const SessionsScreen()
-                : const OnboardingScreen();
+            final Widget page;
+            if (!services.settings.onboardingDone) {
+              page = const OnboardingScreen();
+            } else if (services.launcher.isFocus) {
+              page = const FocusHomeScreen();
+            } else {
+              page = const SessionsScreen();
+            }
             final overlay = services.launcher.isFocus
                 ? SystemUiOverlayStyle.light
                 : (CupertinoTheme.brightnessOf(context) == Brightness.dark
