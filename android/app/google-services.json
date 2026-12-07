@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "730113467912",
+    "project_id": "uilock-963a3",
+    "storage_bucket": "uilock-963a3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:730113467912:android:95edf26a956e8a3f3a53bd",
+        "android_client_info": {
+          "package_name": "com.adliamadi.uilock"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "730113467912-lt88o7p2ndd56r88m2a05d1csal00kq0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.adliamadi.uilock",
+            "certificate_hash": "75edf2f4db90e033f0fc10883d47886ec66ec876"
+          }
+        },
+        {
+          "client_id": "730113467912-hfbvjuql01d5gqq983r747vqcn4pmnk2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBz3dxzwmaxmvjKoa3anyisrqeK7cNN4is"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "730113467912-hfbvjuql01d5gqq983r747vqcn4pmnk2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
