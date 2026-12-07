@@ -6,12 +6,6 @@ UILock is an Android home screen launcher that helps you focus at the times you 
  
 UILock does not block any app. Every app is still one tap away in the Menu, it just takes a moment longer to reach.
  
-<p align="center">
-  <img src="docs/screenshots/focus_home_dark.png" width="220" alt="Focus Home Screen" />
-  <img src="docs/screenshots/sessions_dark.png" width="220" alt="Sessions list" />
-  <img src="docs/screenshots/focus_menu.png" width="220" alt="Text-only app menu" />
-</p>
- 
 ## Why UILock?
  
 Most productivity launchers are either always on, or they need you to turn focus mode on and off by yourself. UILock sits in between:
@@ -32,24 +26,6 @@ So, you don't have to choose between a phone that is always restricted and a pho
 - **Heads-up notification:** get a reminder before a session starts (for example, 5 minutes before).
 - **Themes:** System, Light, and Dark.
 - **Private by design:** sessions are encrypted and stay on your phone. Logging in (Google or email) is optional and only confirms who you are.
- 
-## Screenshots
- 
-| Sign in | Welcome | Permissions |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/sign_in_dark.png" width="200" /> | <img src="docs/screenshots/onboarding_welcome.png" width="200" /> | <img src="docs/screenshots/onboarding_permissions.png" width="200" /> |
- 
-| Sessions | Add schedule | Choose apps |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/sessions_dark.png" width="200" /> | <img src="docs/screenshots/session_editor.png" width="200" /> | <img src="docs/screenshots/app_picker.png" width="200" /> |
- 
-| Session details | Focus Home | End early |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/session_detail.png" width="200" /> | <img src="docs/screenshots/focus_home_dark.png" width="200" /> | <img src="docs/screenshots/end_early_dialog.png" width="200" /> |
- 
-| Menu | Focus options | Settings |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/focus_menu.png" width="200" /> | <img src="docs/screenshots/focus_home_options.png" width="200" /> | <img src="docs/screenshots/settings_dark.png" width="200" /> |
  
 ## Permissions
  
