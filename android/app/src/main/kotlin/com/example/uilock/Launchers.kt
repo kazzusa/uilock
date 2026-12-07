@@ -113,7 +113,8 @@ object Launchers {
         }
     }
 
-    fun isDefaultHome(context: Context): Boolean {
+    /** The home app the Home button goes to now, or null if Android would ask ("android" chooser). */
+    fun currentDefaultHome(context: Context): ComponentName? {
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.packageManager.resolveActivity(
@@ -123,7 +124,24 @@ object Launchers {
             @Suppress("DEPRECATION")
             context.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
         }
-        return info?.activityInfo?.packageName == context.packageName
+        val activity = info?.activityInfo ?: return null
+        if (activity.packageName == "android") return null
+        return ComponentName(activity.packageName, activity.name)
+    }
+
+    fun isDefaultHome(context: Context): Boolean =
+        currentDefaultHome(context)?.packageName == context.packageName
+
+    /**
+     * Before UILock becomes the home app, remember the launcher the user had, so the
+     * Home button hands off to that one and not to whichever system HOME app is listed first.
+     */
+    fun rememberCurrentLauncher(context: Context) {
+        val store = SessionStore(context)
+        if (store.normalLauncher != null) return
+        val current = currentDefaultHome(context) ?: return
+        if (current.packageName == context.packageName || current.packageName == "com.android.settings") return
+        store.normalLauncher = current.flattenToString()
     }
 
     fun iconPng(context: Context, pkg: String, size: Int): ByteArray? {

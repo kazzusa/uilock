@@ -169,6 +169,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun requestHomeRole(result: MethodChannel.Result) {
+        Launchers.rememberCurrentLauncher(this)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             result.success(if (openSettings(Intent(Settings.ACTION_HOME_SETTINGS))) "settings" else "unavailable")
             return
