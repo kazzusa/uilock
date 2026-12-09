@@ -1,11 +1,9 @@
-/// One installed app that can be opened from the Menu.
-/// Named after the AppInfo class in the project report (appName, packageName).
-/// The icon is left out, because the Menu is text-only.
+// app info for app launcher/shortcuts
+
 class AppInfo {
   final String appName;
   final String packageName;
 
-  /// True for UILock itself.
   final bool isSelf;
 
   const AppInfo({
@@ -14,7 +12,6 @@ class AppInfo {
     this.isSelf = false,
   });
 
-  /// Builds an AppInfo from the map that the Kotlin code sends.
   factory AppInfo.fromMap(Map<dynamic, dynamic> map) {
     return AppInfo(
       appName: (map['name'] as String?) ?? '',
@@ -22,4 +19,17 @@ class AppInfo {
       isSelf: (map['isSelf'] as bool?) ?? false,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'name': appName,
+        'packageName': packageName,
+        'isSelf': isSelf,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppInfo && other.packageName == packageName;
+
+  @override
+  int get hashCode => packageName.hashCode;
 }

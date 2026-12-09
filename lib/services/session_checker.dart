@@ -1,12 +1,16 @@
 import '../models/schedule.dart';
 
-/// Decides which saved session (if any) is running at a given moment.
-/// This class only answers questions. It does not touch the screen.
-class SessionChecker {
-  SessionChecker._(); // not meant to be created, only used through its methods
+class Occurrence {
+  final Schedule session;
+  final DateTime start;
+  final DateTime end;
+  const Occurrence(this.session, this.start, this.end);
+}
 
-  /// Returns the first enabled session that is running at [now],
-  /// or null when no session is running.
+// The same rules are in SessionStore.kt. Change both together.
+class SessionChecker {
+  SessionChecker._();
+
   static Schedule? findActive(List<Schedule> schedules, DateTime now) {
     for (final session in schedules) {
       if (isActive(session, now)) return session;
@@ -14,50 +18,98 @@ class SessionChecker {
     return null;
   }
 
-  /// True when [session] is enabled and [now] falls inside its time window
-  /// on one of its chosen days.
   static bool isActive(Schedule session, DateTime now) {
     if (!session.isEnabled) return false;
+    final skip = session.skipUntil;
+    if (skip != null && now.isBefore(skip)) return false;
 
     return isWithin(
-      startMinutes: session.start.hour * 60 + session.start.minute,
-      endMinutes: session.end.hour * 60 + session.end.minute,
+      startMinutes: session.startMinutes,
+      endMinutes: session.endMinutes,
       days: session.days,
       now: now,
     );
   }
 
-  /// The pure logic, written with plain numbers.
-  ///
-  /// Times are "minutes since midnight" (5:00 = 300, 14:00 = 840).
-  /// Days use the app's numbering: 0 = Sunday ... 6 = Saturday.
   static bool isWithin({
     required int startMinutes,
     required int endMinutes,
     required Set<int> days,
     required DateTime now,
   }) {
-    // A session with the same start and end has no length, so it never runs.
     if (startMinutes == endMinutes) return false;
 
     final nowMinutes = now.hour * 60 + now.minute;
 
-    // Dart: Monday = 1 ... Sunday = 7. The app: Sunday = 0 ... Saturday = 6.
     final today = now.weekday % 7;
     final yesterday = (today + 6) % 7;
 
     if (startMinutes < endMinutes) {
-      // Same-day session, for example 5:00 to 14:00.
-      // The start minute counts, the end minute does not.
       return days.contains(today) &&
           nowMinutes >= startMinutes &&
           nowMinutes < endMinutes;
     }
 
-    // Overnight session, for example 22:00 to 6:00.
-    // It belongs to the day it STARTS on, so after midnight the check
-    // looks at yesterday's day.
     return (days.contains(today) && nowMinutes >= startMinutes) ||
         (days.contains(yesterday) && nowMinutes < endMinutes);
+  }
+
+  static List<Occurrence> occurrences(Schedule session, DateTime now) {
+    if (session.startMinutes == session.endMinutes || session.days.isEmpty) {
+      return const [];
+    }
+    final result = <Occurrence>[];
+    for (var offset = -1; offset <= 7; offset++) {
+      final date = DateTime(now.year, now.month, now.day + offset);
+      if (!session.days.contains(date.weekday % 7)) continue;
+      final start = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        session.start.hour,
+        session.start.minute,
+      );
+      final end = start.add(Duration(minutes: session.lengthMinutes));
+      result.add(Occurrence(session, start, end));
+    }
+    return result;
+  }
+
+  static Occurrence? currentOccurrence(Schedule session, DateTime now) {
+    for (final o in occurrences(session, now)) {
+      if (!now.isBefore(o.start) && now.isBefore(o.end)) return o;
+    }
+    return null;
+  }
+
+  static Occurrence? nextStart(List<Schedule> schedules, DateTime now) {
+    Occurrence? best;
+    for (final s in schedules) {
+      if (!s.isEnabled) continue;
+      for (final o in occurrences(s, now)) {
+        if (o.start.isAfter(now) && (best == null || o.start.isBefore(best.start))) {
+          best = o;
+        }
+      }
+    }
+    return best;
+  }
+
+  static DateTime? nextChange(List<Schedule> schedules, DateTime now) {
+    DateTime? best;
+    void consider(DateTime t) {
+      if (t.isAfter(now) && (best == null || t.isBefore(best!))) best = t;
+    }
+
+    for (final s in schedules) {
+      if (!s.isEnabled) continue;
+      final skip = s.skipUntil;
+      if (skip != null) consider(skip);
+      for (final o in occurrences(s, now)) {
+        consider(o.start);
+        consider(o.end);
+      }
+    }
+    return best;
   }
 }
