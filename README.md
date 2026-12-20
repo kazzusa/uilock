@@ -108,7 +108,7 @@ The APK will be in `build/app/outputs/flutter-apk/app-release.apk`.
  
 UILock was built as a Final Year Project for the Bachelor of Computer Science at the Kulliyyah of Information and Communication Technology, International Islamic University Malaysia (IIUM).
  
-- **Developers:** Muhammad Adli Amadi bin Junaidi, Muhammad Faris Lukman bin Mohd Jefri
+- **Developers:** Muhammad Adli Amadi bin Junaidi and Muhammad Faris Lukman bin Mohd Jefri
 - **Supervisor:** Assoc. Prof. Ts. Dr. Normi Sham bt. Awang Abu Bakar
  
 The project supports Sustainable Development Goal 3 (Good Health and Well-being) and the Maqasid Shariah principle of Hifz al-Aql (Protection of the Mind).
